@@ -1,0 +1,182 @@
+﻿{
+    "name":  "tethro-vscode",
+    "displayName":  "Tethro — Agent Sandbox",
+    "description":  "VS Code extension for Tethro. Embed diff review, live-thread feedback, and sandbox controls directly in your editor.",
+    "version":  "0.9.4",
+    "publisher":  "tethro",
+    "license":  "Apache-2.0",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "https://github.com/tethro/tethro-vscode"
+                   },
+    "engines":  {
+                    "vscode":  "^1.80.0"
+                },
+    "categories":  [
+                       "Other",
+                       "SCM Providers",
+                       "Testing"
+                   ],
+    "keywords":  [
+                     "ai",
+                     "agent",
+                     "sandbox",
+                     "security",
+                     "claude",
+                     "diff",
+                     "review"
+                 ],
+    "activationEvents":  [
+                             "onStartupFinished"
+                         ],
+    "main":  "./src/extension.js",
+    "contributes":  {
+                        "commands":  [
+                                         {
+                                             "command":  "airlock.openReview",
+                                             "title":  "Airlock: Open Diff Review",
+                                             "icon":  "$(shield)"
+                                         },
+                                         {
+                                             "command":  "airlock.startSession",
+                                             "title":  "Airlock: Start Sandboxed Agent Session"
+                                         },
+                                         {
+                                             "command":  "airlock.killSwitch",
+                                             "title":  "Airlock: Emergency Kill Switch",
+                                             "icon":  "$(error)"
+                                         },
+                                         {
+                                             "command":  "airlock.connect",
+                                             "title":  "Airlock: Connect to Console"
+                                         }
+                                     ],
+                        "viewsContainers":  {
+                                                "activitybar":  [
+                                                                    {
+                                                                        "id":  "airlock",
+                                                                        "title":  "Airlock",
+                                                                        "icon":  "media/airlock-icon.svg"
+                                                                    }
+                                                                ]
+                                            },
+                        "views":  {
+                                      "airlock":  [
+                                                      {
+                                                          "id":  "airlock.sessions",
+                                                          "name":  "Sessions",
+                                                          "icon":  "$(terminal)"
+                                                      },
+                                                      {
+                                                          "id":  "airlock.review",
+                                                          "name":  "Review Queue",
+                                                          "icon":  "$(comment-discussion)"
+                                                      },
+                                                      {
+                                                          "id":  "airlock.alerts",
+                                                          "name":  "Alerts",
+                                                          "icon":  "$(warning)"
+                                                      }
+                                                  ]
+                                  },
+                        "menus":  {
+                                      "view/title":  [
+                                                         {
+                                                             "command":  "airlock.openReview",
+                                                             "when":  "view == airlock.review",
+                                                             "group":  "navigation"
+                                                         }
+                                                     ],
+                                      "editor/title":  [
+                                                           {
+                                                               "command":  "airlock.openReview",
+                                                               "group":  "navigation",
+                                                               "when":  "resourceScheme == file"
+                                                           }
+                                                       ]
+                                  },
+                        "configuration":  {
+                                              "title":  "Airlock",
+                                              "properties":  {
+                                                                 "airlock.consoleUrl":  {
+                                                                                            "type":  "string",
+                                                                                            "default":  "http://localhost:3000",
+                                                                                            "description":  "URL of the Airlock console (local or cloud)"
+                                                                                        },
+                                                                 "airlock.apiToken":  {
+                                                                                          "type":  "string",
+                                                                                          "default":  "",
+                                                                                          "description":  "API token for authentication with the Airlock console"
+                                                                                      },
+                                                                 "airlock.defaultIsolation":  {
+                                                                                                  "type":  "string",
+                                                                                                  "enum":  [
+                                                                                                               "none",
+                                                                                                               "docker",
+                                                                                                               "gvisor",
+                                                                                                               "firecracker"
+                                                                                                           ],
+                                                                                                  "default":  "gvisor",
+                                                                                                  "description":  "Default isolation level for new agent sessions"
+                                                                                              },
+                                                                 "airlock.autoOpenReview":  {
+                                                                                                "type":  "boolean",
+                                                                                                "default":  true,
+                                                                                                "description":  "Automatically open the diff review panel when an agent produces output"
+                                                                                            }
+                                                             }
+                                          },
+                        "keybindings":  [
+                                            {
+                                                "command":  "airlock.openReview",
+                                                "key":  "ctrl+shift+a r",
+                                                "mac":  "cmd+shift+a r"
+                                            },
+                                            {
+                                                "command":  "airlock.killSwitch",
+                                                "key":  "ctrl+shift+a k",
+                                                "mac":  "cmd+shift+a k"
+                                            }
+                                        ],
+                        "walkthroughs":  [
+                                             {
+                                                 "id":  "airlock.gettingStarted",
+                                                 "title":  "Get Started with Airlock",
+                                                 "description":  "Sandbox your AI coding agents and review their output inline.",
+                                                 "steps":  [
+                                                               {
+                                                                   "id":  "connect",
+                                                                   "title":  "Connect to your Airlock console",
+                                                                   "description":  "Set the console URL in settings and connect.\n[Connect to Console](command:airlock.connect)",
+                                                                   "media":  {
+                                                                                 "markdown":  "Connect to your local or cloud Airlock console to start sandboxing agents."
+                                                                             }
+                                                               },
+                                                               {
+                                                                   "id":  "startSession",
+                                                                   "title":  "Start a sandboxed agent session",
+                                                                   "description":  "Launch a coding agent inside a Firecracker microVM.\n[Start Session](command:airlock.startSession)",
+                                                                   "media":  {
+                                                                                 "markdown":  "Agents run in isolated sandboxes with credential proxying and egress filtering."
+                                                                             }
+                                                               },
+                                                               {
+                                                                   "id":  "review",
+                                                                   "title":  "Review the diff inline",
+                                                                   "description":  "See agent output in the Airlock panel, leave comments that flow back to the agent.\n[Open Review](command:airlock.openReview)",
+                                                                   "media":  {
+                                                                                 "markdown":  "Live-thread comments are injected into the agent\u0027s context mid-session."
+                                                                             }
+                                                               }
+                                                           ]
+                                             }
+                                         ]
+                    },
+    "scripts":  {
+                    "package":  "npx @vscode/vsce package",
+                    "publish":  "npx @vscode/vsce publish"
+                },
+    "devDependencies":  {
+                            "@vscode/vsce":  "^3.0.0"
+                        }
+}
