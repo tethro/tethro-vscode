@@ -2,9 +2,9 @@ const vscode = require("vscode");
 const path = require("path");
 
 /**
- * Webview panel that shows the Airlock diff review UI inside VS Code.
+ * Webview panel that shows the Tethro diff review UI inside VS Code.
  */
-class AirlockPanel {
+class TethroPanel {
   static currentPanel;
 
   static createOrShow(context, client) {
@@ -12,14 +12,14 @@ class AirlockPanel {
       ? vscode.window.activeTextEditor.viewColumn
       : undefined;
 
-    if (AirlockPanel.currentPanel) {
-      AirlockPanel.currentPanel.panel.reveal(column);
+    if (TethroPanel.currentPanel) {
+      TethroPanel.currentPanel.panel.reveal(column);
       return;
     }
 
     const panel = vscode.window.createWebviewPanel(
-      "airlockReview",
-      "Airlock — Diff Review",
+      "tethroReview",
+      "Tethro — Diff Review",
       column || vscode.ViewColumn.One,
       {
         enableScripts: true,
@@ -30,7 +30,7 @@ class AirlockPanel {
       }
     );
 
-    AirlockPanel.currentPanel = new AirlockPanel(panel, context, client);
+    TethroPanel.currentPanel = new TethroPanel(panel, context, client);
   }
 
   constructor(panel, context, client) {
@@ -73,17 +73,17 @@ class AirlockPanel {
       case "postComment":
         try {
           await this.client.postComment(message.text);
-          vscode.window.showInformationMessage("[airlock] Comment fed to agent");
+          vscode.window.showInformationMessage("[tethro] Comment fed to agent");
           this.update();
         } catch (err) {
-          vscode.window.showErrorMessage(`[airlock] ${err.message}`);
+          vscode.window.showErrorMessage(`[tethro] ${err.message}`);
         }
         break;
       case "approve":
-        vscode.window.showInformationMessage("[airlock] Diff approved — merged to feature branch");
+        vscode.window.showInformationMessage("[tethro] Diff approved — merged to feature branch");
         break;
       case "reject":
-        vscode.window.showWarningMessage("[airlock] Diff rejected — sandbox terminated");
+        vscode.window.showWarningMessage("[tethro] Diff rejected — sandbox terminated");
         break;
       case "refresh":
         this.update();
@@ -100,7 +100,7 @@ class AirlockPanel {
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';" />
-  <title>Airlock — Diff Review</title>
+  <title>Tethro — Diff Review</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -265,15 +265,15 @@ class AirlockPanel {
   p { font-size: 13px; color: var(--vscode-descriptionForeground); }
   code { background: var(--vscode-textCodeBlock-background); padding: 2px 6px; font-size: 12px; }
 </style></head><body>
-  <h1>Could not connect to Airlock console</h1>
+  <h1>Could not connect to Tethro console</h1>
   <p>${message}</p>
   <p>Make sure the console is running at <code>${this.client.baseUrl}</code></p>
-  <p>Run <code>airlock.connect</code> to configure the console URL.</p>
+  <p>Run <code>tethro.connect</code> to configure the console URL.</p>
 </body></html>`;
   }
 
   dispose() {
-    AirlockPanel.currentPanel = undefined;
+    TethroPanel.currentPanel = undefined;
     this.panel.dispose();
     while (this.disposables.length) {
       const d = this.disposables.pop();
@@ -291,4 +291,4 @@ function getNonce() {
   return text;
 }
 
-module.exports = { AirlockPanel };
+module.exports = { TethroPanel };

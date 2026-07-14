@@ -1,10 +1,10 @@
 const vscode = require("vscode");
 
 /**
- * Tree data provider for the Airlock sidebar views.
+ * Tree data provider for the Tethro sidebar views.
  * Shows sessions, review queue, and alerts.
  */
-class AirlockTreeProvider {
+class TethroTreeProvider {
   constructor(client, viewType) {
     this.client = client;
     this.viewType = viewType;
@@ -71,7 +71,7 @@ class AirlockTreeProvider {
         item.tooltip = `${s.agent} on ${s.project}\n${s.filesTouched} files touched`;
         item.iconPath = new vscode.ThemeIcon("comment-discussion");
         item.command = {
-          command: "airlock.openReview",
+          command: "tethro.openReview",
           title: "Open Review",
           arguments: [],
         };
@@ -120,4 +120,4 @@ class AirlockTreeProvider {
   }
 }
 
-module.exports = { AirlockTreeProvider };
+module.exports = { TethroTreeProvider };

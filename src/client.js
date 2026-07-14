@@ -1,10 +1,10 @@
 const vscode = require("vscode");
 
 /**
- * API client for the Airlock console.
+ * API client for the Tethro console.
  * Handles auth, session creation, audit streaming, and kill switch.
  */
-class AirlockClient {
+class TethroClient {
   constructor(context) {
     this.context = context;
     this.connected = false;
@@ -15,7 +15,7 @@ class AirlockClient {
   }
 
   reloadConfig() {
-    const config = vscode.workspace.getConfiguration("airlock");
+    const config = vscode.workspace.getConfiguration("tethro");
     this.baseUrl = (config.get("consoleUrl") || "http://localhost:3000").replace(/\/$/, "");
     this.apiToken = config.get("apiToken") || "";
     this.defaultIsolation = config.get("defaultIsolation") || "gvisor";
@@ -119,4 +119,4 @@ class AirlockClient {
   }
 }
 
-module.exports = { AirlockClient };
+module.exports = { TethroClient };
