@@ -155,9 +155,9 @@
                                                                {
                                                                    "id":  "startSession",
                                                                    "title":  "Start a sandboxed agent session",
-                                                                   "description":  "Launch a coding agent inside a Firecracker microVM.\n[Start Session](command:airlock.startSession)",
+                                                                   "description":  "Start a sandboxed agent session from the extension.\n[Start Session](command:airlock.startSession)",
                                                                    "media":  {
-                                                                                 "markdown":  "Agents run in isolated sandboxes with credential proxying and egress filtering."
+                                                                                 "markdown":  "Connects to your Tethro console to manage sessions and review agent output."
                                                                              }
                                                                },
                                                                {
@@ -180,3 +180,4 @@
                             "@vscode/vsce":  "^3.0.0"
                         }
 }
+
