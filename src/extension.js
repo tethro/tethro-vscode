@@ -32,7 +32,7 @@ function activate(context) {
       TethroPanel.createOrShow(context, client);
     }),
     vscode.commands.registerCommand("tethro.startSession", async () => {
-      await startSession(context, client);
+      await startSession(client);
     }),
     vscode.commands.registerCommand("tethro.killSwitch", async () => {
       await triggerKillSwitch(client);
@@ -69,7 +69,7 @@ function activate(context) {
   context.subscriptions.push(statusItem);
 }
 
-async function startSession(context, client) {
+async function startSession(client) {
   const prompt = await vscode.window.showInputBox({
     prompt: "What should the agent do?",
     placeHolder: "e.g., Add idempotency to the refund webhook",
@@ -86,9 +86,9 @@ async function startSession(context, client) {
   try {
     const session = await client.createSession({ prompt, isolation, project, branch });
     vscode.window.showInformationMessage(
-      `[tethro] Session ${session.sessionId} started via ${session.spawnMethod || isolation}`
+      `[tethro] Session ${session.sessionId} started (${isolation})`
     );
-    TethroPanel.createOrShow(context, client);
+    TethroPanel.createOrShow(vscode.extensions.getExtension("tethro.tethro").exports, client);
   } catch (err) {
     vscode.window.showErrorMessage(`[tethro] Failed to start session: ${err.message}`);
   }
