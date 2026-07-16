@@ -52,17 +52,22 @@ class TethroPanel {
 
   async update() {
     try {
-      const [sessions, comments, auditEvents] = await Promise.all([
-        this.client.getSessions().catch(() => []),
-        this.client.getComments().catch(() => []),
+      const sessions = await this.client.getSessions().catch(() => []);
+      const activeSession =
+        sessions.find((s) => s.sessionId === this.client.activeSessionId) ||
+        sessions.find((s) => s.status === "reviewing" || s.status === "running") ||
+        sessions[0];
+      if (activeSession?.sessionId) {
+        this.client.activeSessionId = activeSession.sessionId;
+      }
+      const sid = activeSession?.sessionId;
+      const [comments, auditEvents, diff] = await Promise.all([
+        this.client.getComments(sid).catch(() => []),
         this.client.getAuditEvents().catch(() => []),
+        this.client.getDiff(sid).catch(() => ({ files: [] })),
       ]);
 
-      const activeSession = sessions.find(
-        (s) => s.status === "reviewing" || s.status === "running"
-      ) || sessions[0];
-
-      this.panel.webview.html = this.getHtml(activeSession, comments, auditEvents);
+      this.panel.webview.html = this.getHtml(activeSession, comments, auditEvents, diff);
     } catch (err) {
       this.panel.webview.html = this.getErrorHtml(err.message);
     }
@@ -72,18 +77,41 @@ class TethroPanel {
     switch (message.command) {
       case "postComment":
         try {
-          await this.client.postComment(message.text);
-          vscode.window.showInformationMessage("[tethro] Comment fed to agent");
-          this.update();
+          vscode.window.withProgress(
+            {
+              location: vscode.ProgressLocation.Notification,
+              title: "[tethro] Feeding comment to agent…",
+              cancellable: false,
+            },
+            async () => {
+              const result = await this.client.postComment(message.text);
+              vscode.window.showInformationMessage(
+                `[tethro] Agent replied (${(result.agentText || "").slice(0, 80)}…)`
+              );
+              await this.update();
+            }
+          );
         } catch (err) {
           vscode.window.showErrorMessage(`[tethro] ${err.message}`);
         }
         break;
       case "approve":
-        vscode.window.showInformationMessage("[tethro] Diff approved — merged to feature branch");
+        try {
+          await this.client.updateSessionStatus(undefined, "completed");
+          vscode.window.showInformationMessage("[tethro] Session marked completed");
+          this.update();
+        } catch (err) {
+          vscode.window.showErrorMessage(`[tethro] ${err.message}`);
+        }
         break;
       case "reject":
-        vscode.window.showWarningMessage("[tethro] Diff rejected — sandbox terminated");
+        try {
+          await this.client.updateSessionStatus(undefined, "failed");
+          vscode.window.showWarningMessage("[tethro] Session rejected / marked failed");
+          this.update();
+        } catch (err) {
+          vscode.window.showErrorMessage(`[tethro] ${err.message}`);
+        }
         break;
       case "refresh":
         this.update();
@@ -91,9 +119,54 @@ class TethroPanel {
     }
   }
 
-  getHtml(session, comments, auditEvents) {
+  getHtml(session, comments, auditEvents, diff) {
     const nonce = getNonce();
-    const base = this.client.baseUrl;
+    const files = diff?.files || [];
+    const activeFile = files[0];
+    const fileList =
+      files.length === 0
+        ? `<div class="file-item">No working-tree changes</div>`
+        : files
+            .map(
+              (f, i) =>
+                `<div class="file-item${i === 0 ? " active" : ""}">${escapeHtml(
+                  f.path || f.file || "file"
+                )} <span class="badge">+${f.plus ?? 0} -${f.minus ?? 0}</span></div>`
+            )
+            .join("");
+
+    const hunks = activeFile?.hunks || [];
+    let diffHtml = "";
+    if (hunks.length) {
+      diffHtml = hunks
+        .flatMap((h) => [
+          `<div class="diff-line">${escapeHtml(h.header || "")}</div>`,
+          ...(h.lines || []).map((line) => {
+            const cls =
+              line.type === "add" ? "diff-add" : line.type === "del" ? "diff-del" : "";
+            const prefix =
+              line.type === "add" ? "+" : line.type === "del" ? "-" : " ";
+            return `<div class="diff-line ${cls}">${escapeHtml(prefix + (line.text || ""))}</div>`;
+          }),
+        ])
+        .join("");
+    } else if (typeof activeFile?.diff === "string") {
+      diffHtml = activeFile.diff
+        .split("\n")
+        .map((line) => {
+          const cls = line.startsWith("+")
+            ? "diff-add"
+            : line.startsWith("-")
+              ? "diff-del"
+              : "";
+          return `<div class="diff-line ${cls}">${escapeHtml(line)}</div>`;
+        })
+        .join("");
+    } else if (activeFile) {
+      diffHtml = `<div class="diff-line">+${activeFile.plus ?? 0} / -${activeFile.minus ?? 0} (open file in editor for full hunk)</div>`;
+    } else {
+      diffHtml = `<div class="diff-line">No diff available</div>`;
+    }
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -186,51 +259,35 @@ class TethroPanel {
   </style>
 </head>
 <body>
-  <!-- File tree -->
   <div class="col">
     <div class="header">Files Changed</div>
     <div class="session-info">
-      ${session ? `${session.sessionId}<br/>${session.agent}<br/>${session.branch}` : "No active session"}
+      ${session ? `${escapeHtml(session.sessionId)}<br/>${escapeHtml(session.agent)}<br/>${escapeHtml(session.branch || "")}` : "No active session"}
     </div>
-    <div class="file-item active">webhooks.ts <span class="badge">+64 -12</span></div>
-    <div class="file-item">idempotency.ts <span class="badge">+91 -0</span></div>
-    <div class="file-item">reconcile.ts <span class="badge">+47 -0</span></div>
-    <div class="file-item">webhook.test.ts <span class="badge">+118 -0</span></div>
-    <div class="file-item">logger.ts <span class="badge">+5 -1</span></div>
-    <div class="file-item">stripe.ts <span class="badge">+8 -2</span></div>
-    <div class="file-item">openapi.yaml <span class="badge">+41 -0</span></div>
-    <div class="file-item">schema.prisma <span class="badge">+14 -0</span></div>
+    ${fileList}
   </div>
 
-  <!-- Diff -->
   <div class="col">
-    <div class="header">apps/api/src/routes/webhooks.ts</div>
-    <div class="diff-line diff-del">- app.post('/webhook', async (c) => {</div>
-    <div class="diff-line diff-del">-   return c.json({ ok: true });</div>
-    <div class="diff-line diff-del">- });</div>
-    <div class="diff-line diff-add">+ app.post('/webhook', async (c) => {</div>
-    <div class="diff-line diff-add">+   return withIdempotency(event.id, async () => {</div>
-    <div class="diff-line diff-add">+     if (event.type === 'charge.refunded') {</div>
-    <div class="diff-line diff-add">+       await reconcileRefund(event.data.object);</div>
-    <div class="diff-line diff-add">+     }</div>
-    <div class="diff-line diff-add">+     return c.json({ ok: true });</div>
-    <div class="diff-line diff-add">+   });</div>
-    <div class="diff-line diff-add">+ });</div>
+    <div class="header">${escapeHtml(activeFile?.path || activeFile?.file || "Diff")}</div>
+    ${diffHtml}
   </div>
 
-  <!-- Live thread -->
   <div class="col">
     <div class="header">Live Thread</div>
-    ${(comments || []).map((c) => `
+    ${(comments || [])
+      .map(
+        (c) => `
       <div class="comment">
         <div>
-          <span class="comment-author">${c.author}</span>
-          ${c.fedToAgent ? '<span class="badge">fed to agent</span>' : ''}
+          <span class="comment-author">${escapeHtml(c.author)}</span>
+          ${c.fedToAgent ? '<span class="badge">fed to agent</span>' : ""}
           <span class="comment-time">${new Date(c.createdAt).toLocaleTimeString()}</span>
         </div>
-        <div class="comment-text">${c.text}</div>
+        <div class="comment-text">${escapeHtml(c.text)}</div>
       </div>
-    `).join("")}
+    `
+      )
+      .join("")}
     <div class="input-row">
       <input id="commentInput" placeholder="Comment — fed to agent" onkeydown="if(event.key==='Enter'){post()}" />
       <button onclick="post()">Send</button>
@@ -289,6 +346,14 @@ function getNonce() {
     text += possible.charAt(Math.floor(Math.random() * possible.length));
   }
   return text;
+}
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 module.exports = { TethroPanel };
